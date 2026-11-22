@@ -29,7 +29,16 @@ export default defineConfig({
         }),
     ]),
     server: {
+        // Dentro de Docker: escuchar en todas las interfaces y que el navegador
+        // del anfitrión se conecte a localhost:5173 para HMR
+        host: '0.0.0.0',
+        port: 5173,
+        strictPort: true,
+        hmr: { host: 'localhost' },
         watch: {
+            // Los montajes desde Windows no emiten eventos: usar sondeo
+            usePolling: process.env.VITE_USAR_SONDEO === 'true',
+            interval: 300,
             ignored: [
                 '**/.agents/**',
                 '**/.claude/**',

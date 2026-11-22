@@ -1,0 +1,83 @@
+# vendor/ y node_modules/ viven en volúmenes de Docker: leerlos desde el
+# montaje de Windows (E:\) hace que cada petición tarde ~20 s en lugar de ~0,5 s.
+x-volumenes-app: &volumenes-app
+  - "./:/app/Songs"
+  - "vendor_songs:/app/Songs/vendor"
+  - "node_modules_songs:/app/Songs/node_modules"
+
+x-app: &app
+  build:
+    context: ./docker/app
+  image: detector-acordes/app:dev
+  working_dir: /app/Songs
+  volumes: *volumenes-app
+
+services:
+  # PHP 8.4 + nginx: sirve Laravel en http://localhost:84
+  web_songs:
+    <<: *app
+    container_name: cn_songs_app
+    restart: unless-stopped
+    volumes:
+      - "./:/app/Songs"
+      - "vendor_songs:/app/Songs/vendor"
+      - "node_modules_songs:/app/Songs/node_modules"
+      - "./default.tmpl:/kool/default.tmpl"
+    ports:
+      - "84:80"
+    environment:
+      - PHP_FPM_LISTEN=/run/php-fpm.sock
+      - NGINX_LISTEN=80
+      - NGINX_ROOT=/app/Songs/public
+      - NGINX_INDEX=index.php
+      - NGINX_CLIENT_MAX_BODY_SIZE=25M
+      - NGINX_PHP_FPM=unix:/run/php-fpm.sock
+      - NGINX_FASTCGI_READ_TIMEOUT=60s
+      - NGINX_FASTCGI_BUFFERS=8 8k
+      - NGINX_FASTCGI_BUFFER_SIZE=16k
+      - PHP_UPLOAD_MAX_FILESIZE=50M
+      - PHP_POST_MAX_SIZE=50M
+    depends_on:
+      db_songs:
+        condition: service_healthy
+
+  # Servidor de desarrollo de Vite (misma imagen: Wayfinder necesita PHP)
+  node_songs:
+    <<: *app
+    container_name: cn_songs_node
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    environment:
+      # El montaje desde Windows no propaga eventos de archivos: Vite usa sondeo
+      - CHOKIDAR_USEPOLLING=true
+      - VITE_USAR_SONDEO=true
+      # Caché de pnpm dentro del volumen de node_modules (no en la carpeta del proyecto)
+      - npm_config_store_dir=/app/Songs/node_modules/.pnpm-store
+    command: sh -c "pnpm install --frozen-lockfile=false && pnpm run dev --host 0.0.0.0"
+    depends_on:
+      - web_songs
+
+  # MySQL (se usará en la fase 2)
+  db_songs:
+    container_name: cn_songs_db
+    image: mysql:8.4
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_DATABASE: detector_acordes
+      MYSQL_USER: songs
+      MYSQL_PASSWORD: songs
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - db_songs_datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  db_songs_datos:
+  vendor_songs:
+  node_modules_songs:

@@ -43,3 +43,6 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# Caché de pnpm (debe vivir en el volumen de Docker)
+/.pnpm-store
