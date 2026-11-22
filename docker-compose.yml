@@ -54,7 +54,8 @@ services:
       - VITE_USAR_SONDEO=true
       # Caché de pnpm dentro del volumen de node_modules (no en la carpeta del proyecto)
       - npm_config_store_dir=/app/Songs/node_modules/.pnpm-store
-    command: sh -c "pnpm install --frozen-lockfile=false && pnpm run dev --host 0.0.0.0"
+    # Sin TTY en el contenedor: no pedir confirmación para regenerar node_modules
+    command: sh -c "pnpm install --frozen-lockfile=false --config.confirm-modules-purge=false && pnpm run dev --host 0.0.0.0"
     depends_on:
       - web_songs
 
