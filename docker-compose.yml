@@ -37,9 +37,18 @@ services:
       - NGINX_FASTCGI_BUFFER_SIZE=16k
       - PHP_UPLOAD_MAX_FILESIZE=50M
       - PHP_POST_MAX_SIZE=50M
+      # Antes de arrancar: .env, composer install, APP_KEY y migraciones
+      - ENTRYPOINT=/app/Songs/docker/app/preparar.sh
     depends_on:
       db_songs:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/up"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      # La primera vez composer install puede tardar varios minutos
+      start_period: 10m
 
   # Servidor de desarrollo de Vite (misma imagen: Wayfinder necesita PHP)
   node_songs:
@@ -57,7 +66,9 @@ services:
     # Sin TTY en el contenedor: no pedir confirmación para regenerar node_modules
     command: sh -c "pnpm install --frozen-lockfile=false --config.confirm-modules-purge=false && pnpm run dev --host 0.0.0.0"
     depends_on:
-      - web_songs
+      # Wayfinder ejecuta artisan: necesita vendor/ instalado
+      web_songs:
+        condition: service_healthy
 
   # MySQL (se usará en la fase 2)
   db_songs:
