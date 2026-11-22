@@ -23,3 +23,10 @@ export { eliminarSegmentosCortos, unirSegmentos } from './segmentos';
 export { filtroMediana, viterbi } from './suavizado';
 export { transponerAcorde, transponerSegmentos } from './transponer';
 export type { PreferenciaAlteracion } from './transponer';
+export {
+    AnalisisCancelado,
+    analizarArchivo,
+    analizarEnWorker,
+} from './cliente';
+export type { EtapaAnalisis, OpcionesCliente } from './cliente';
+export type { MensajeAnalizar, MensajeWorker } from './mensajes';
