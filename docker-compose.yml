@@ -37,6 +37,9 @@ services:
       - NGINX_FASTCGI_BUFFER_SIZE=16k
       - PHP_UPLOAD_MAX_FILESIZE=50M
       - PHP_POST_MAX_SIZE=50M
+      # Vistas compiladas dentro del contenedor: en el montaje de Windows
+      # PHP (usuario kool) no puede hacer touch() y Blade falla con error 500
+      - VIEW_COMPILED_PATH=/tmp/vistas-compiladas
       # Antes de arrancar: .env, composer install, APP_KEY y migraciones
       - ENTRYPOINT=/app/Songs/docker/app/preparar.sh
     depends_on:
