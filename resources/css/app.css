@@ -141,3 +141,55 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* ───────── Detector de acordes ───────── */
+
+/*
+ * Color por acorde: el tono (--tono, 0-360) sale de la nota raíz y lo fija
+ * el componente; aquí se decide la luminosidad para claro/oscuro. Los menores
+ * van un poco más oscuros. El nombre del acorde siempre se muestra en texto,
+ * así que el color nunca es la única pista.
+ */
+:root {
+    --acorde-l: 0.88;
+    --acorde-l-menor: 0.8;
+    --acorde-c: 0.09;
+    --acorde-texto: oklch(0.25 0.03 var(--tono, 0));
+    --acorde-sin: oklch(0.94 0 0);
+}
+.dark {
+    --acorde-l: 0.46;
+    --acorde-l-menor: 0.39;
+    --acorde-c: 0.1;
+    --acorde-texto: oklch(0.96 0.02 var(--tono, 0));
+    --acorde-sin: oklch(0.24 0 0);
+}
+
+@utility bloque-acorde {
+    background-color: oklch(var(--acorde-l) var(--acorde-c) var(--tono, 0));
+    color: var(--acorde-texto);
+}
+@utility bloque-acorde-menor {
+    background-color: oklch(
+        var(--acorde-l-menor) var(--acorde-c) var(--tono, 0)
+    );
+    color: var(--acorde-texto);
+}
+@utility bloque-sin-acorde {
+    background-color: var(--acorde-sin);
+    color: var(--muted-foreground);
+}
+
+/* Barra flotante translúcida (reproductor) con alternativa sólida */
+@utility material-barra {
+    background-color: color-mix(in oklch, var(--background) 72%, transparent);
+    backdrop-filter: blur(20px) saturate(180%);
+    @media (prefers-reduced-transparency: reduce) {
+        background-color: var(--background);
+        backdrop-filter: none;
+    }
+    @media (prefers-contrast: more) {
+        background-color: var(--background);
+        backdrop-filter: none;
+    }
+}
