@@ -43,17 +43,10 @@ function Wait-Vite {
 }
 
 function Start-Entorno {
-    if (-not (Test-Path .env)) { Copy-Item .env.example .env; Write-Host '📄 .env creado desde .env.example' }
-
+    # El contenedor web_songs se prepara solo (.env, composer, APP_KEY,
+    # migraciones; ver docker/app/preparar.sh). Aquí solo se espera a Vite
+    # y se abre el navegador.
     Invoke-Compose up -d --build
-
-    # vendor/ vive en un volumen: instalarlo si está vacío
-    docker compose exec -T web_songs test -f vendor/autoload.php
-    if ($LASTEXITCODE -ne 0) { Invoke-App composer install --no-interaction }
-
-    if (-not (Select-String -Path .env -Pattern '^APP_KEY=.+' -Quiet)) { Invoke-App php artisan key:generate }
-    Invoke-App php artisan migrate --force
-
     Wait-Vite
     Write-Host "✅ Listo: $UrlApp"
     Start-Process $UrlApp
@@ -79,7 +72,7 @@ switch ($Comando) {
         @'
 Uso: ./songs.ps1 <comando> [argumentos]
 
-  iniciar       Levanta los contenedores, instala dependencias, migra y abre la app
+  iniciar       Levanta los contenedores (se preparan solos) y abre la app
   detener       Detiene los contenedores
   reiniciar     Reinicia los contenedores
   estado        Muestra el estado de los contenedores
