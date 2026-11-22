@@ -1,3 +1,4 @@
+import urlWorker from './analizador.worker.ts?worker&url';
 import { decodificarAudio } from './audio';
 import type { MensajeAnalizar, MensajeWorker } from './mensajes';
 import type { AlProgreso, OpcionesAnalisis, ResultadoAnalisis } from './tipos';
@@ -14,10 +15,28 @@ export interface OpcionesCliente {
 /** Fracción del progreso que se asigna a decodificar el archivo. */
 const PESO_DECODIFICACION = 0.1;
 
+/**
+ * Crea el worker del analizador.
+ *
+ * Los navegadores solo permiten workers del mismo origen que la página. En
+ * desarrollo el script lo sirve Vite (localhost:5173) y la página Laravel
+ * (localhost:84), así que se usa un worker "puente" creado desde un Blob
+ * (mismo origen) que importa el módulo real; Vite ya responde con CORS.
+ * En producción los assets salen del mismo origen y se carga directo.
+ */
 function crearWorker(): Worker {
-    return new Worker(new URL('./analizador.worker.ts', import.meta.url), {
-        type: 'module',
+    const url = new URL(urlWorker, window.location.href);
+    if (url.origin === window.location.origin) {
+        return new Worker(url, { type: 'module' });
+    }
+    const puente = new Blob([`import ${JSON.stringify(url.href)};`], {
+        type: 'text/javascript',
     });
+    const urlPuente = URL.createObjectURL(puente);
+    const worker = new Worker(urlPuente, { type: 'module' });
+    // El navegador ya leyó el Blob al crear el worker
+    setTimeout(() => URL.revokeObjectURL(urlPuente), 10_000);
+    return worker;
 }
 
 export class AnalisisCancelado extends Error {

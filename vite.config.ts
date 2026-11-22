@@ -48,6 +48,10 @@ export default defineConfig({
             ],
         },
     },
+    // El worker del analizador es un módulo ES en desarrollo y en producción
+    worker: {
+        format: 'es',
+    },
     test: {
         include: ['resources/js/**/*.test.ts'],
         environment: 'node',
