@@ -109,8 +109,9 @@ en la fase 2).
     - **HMM + Viterbi** (por defecto): los estados son los 24 acordes más N y
       la emisión sale de la similitud. Una primera pasada ubica en qué pulso
       del compás (4/4) suelen cambiar los acordes; la segunda cobra menos por
-      cambiar al inicio del compás (permanencia 0,6) que a mitad (0,9) o en
-      los otros pulsos (0,98). Viterbi encuentra la secuencia más probable en
+      cambiar al inicio del compás (permanencia 0,5) que a mitad (0,7) o en
+      los otros pulsos (0,8). La preferencia es suave: un acorde que entra a
+      mitad de compás se sigue detectando en su pulso. Viterbi encuentra la secuencia más probable en
       O(T·S).
     - **Filtro de mediana**: mediana de 3 pulsos de la similitud de cada
       plantilla; luego se vuelve a elegir la mejor.

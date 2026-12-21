@@ -152,7 +152,7 @@ describe('ritmo', () => {
 
     it('cambiar de acorde cuesta menos al empezar el compás', () => {
         expect([...permanenciasPorCompas(6, 1, 4)]).toEqual(
-            [0.98, 0.6, 0.98, 0.9, 0.98, 0.6].map((v) => Math.fround(v)),
+            [0.8, 0.5, 0.8, 0.7, 0.8, 0.5].map((v) => Math.fround(v)),
         );
     });
 
@@ -227,5 +227,41 @@ describe('ritmo', () => {
                 (indice - ritmo.primerTiempoFuerte) % ritmo.pulsosPorCompas,
             ).toBe(0);
         }
+    });
+
+    it('detecta cambios a mitad de compás (D → G en el pulso 3), con ruido', () => {
+        // 120 BPM, compases de 2 s: | C C C C | D D G G | Am Am Am Am | ...
+        const golpes = pistaGolpes(120, 10);
+        const acordes = concatenar(
+            acordeSintetico(['C4', 'E4', 'G4'], 2),
+            acordeSintetico(['D4', 'F#4', 'A4'], 1),
+            acordeSintetico(['G3', 'B3', 'D4'], 1),
+            acordeSintetico(['A3', 'C4', 'E4'], 2),
+            acordeSintetico(['F3', 'A3', 'C4'], 1),
+            acordeSintetico(['G3', 'B3', 'D4'], 1),
+            acordeSintetico(['C4', 'E4', 'G4'], 2),
+        );
+        // Con ruido de fondo: la evidencia de cada pulso es más débil
+        const senal = agregarRuido(
+            acordes.map((v, i) => v + 0.5 * golpes[i]),
+            0.2,
+            4,
+        );
+        const { segmentos } = analizarMuestras(senal, TASA);
+        const conAcorde = segmentos.filter((s) => s.acorde !== 'N');
+        expect(conAcorde.map((s) => s.acorde)).toEqual([
+            'C',
+            'D',
+            'G',
+            'Am',
+            'F',
+            'G',
+            'C',
+        ]);
+        // Cada cambio en su pulso real (±50 ms)
+        const reales = [2, 3, 4, 6, 7, 8];
+        conAcorde.slice(1).forEach((s, i) => {
+            expect(Math.abs(s.inicio - reales[i])).toBeLessThan(0.05);
+        });
     });
 });

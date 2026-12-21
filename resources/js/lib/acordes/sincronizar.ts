@@ -46,8 +46,10 @@ export function cromagramaPorPulso(
 }
 
 /**
- * Permanencia del HMM para llegar a cada pulso: cambiar de acorde es fácil
- * al empezar el compás, posible en su mitad y caro en los demás pulsos.
+ * Permanencia del HMM para llegar a cada pulso: cambiar de acorde cuesta
+ * menos al empezar el compás, algo más a su mitad y un poco más en los
+ * otros pulsos. La preferencia es suave: un acorde que de verdad entra a
+ * mitad de compás (D → G en el pulso 3) se detecta en su pulso.
  */
 export function permanenciasPorCompas(
     totalPulsos: number,
@@ -60,7 +62,7 @@ export function permanenciasPorCompas(
         const posicion =
             (((i - primerTiempoFuerte) % pulsosPorCompas) + pulsosPorCompas) %
             pulsosPorCompas;
-        resultado[i] = posicion === 0 ? 0.6 : posicion === mitad ? 0.9 : 0.98;
+        resultado[i] = posicion === 0 ? 0.5 : posicion === mitad ? 0.7 : 0.8;
     }
     return resultado;
 }
