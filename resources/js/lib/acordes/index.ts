@@ -28,6 +28,8 @@ export {
 } from './ritmo';
 export { eliminarSegmentosCortos, unirSegmentos } from './segmentos';
 export { filtroMediana, viterbi } from './suavizado';
+export { acordeConCapo, posicionGuitarra, trasteInicial } from './guitarra';
+export type { PosicionGuitarra } from './guitarra';
 export { transponerAcorde, transponerSegmentos } from './transponer';
 export type { PreferenciaAlteracion } from './transponer';
 export {
