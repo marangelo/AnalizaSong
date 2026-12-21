@@ -73,3 +73,68 @@ export function nombreAccesible(acorde: string): string {
     const nota = datos.tonic.replace('#', ' sostenido').replace('b', ' bemol');
     return datos.quality === 'Minor' ? `${nota} menor` : `${nota} mayor`;
 }
+
+/** Índice del último pulso que ya sonó en `tiempo` (búsqueda binaria), o -1. */
+export function indicePulso(pulsos: readonly number[], tiempo: number): number {
+    let bajo = 0;
+    let alto = pulsos.length - 1;
+    let resultado = -1;
+    while (bajo <= alto) {
+        const medio = (bajo + alto) >> 1;
+        if (pulsos[medio] <= tiempo) {
+            resultado = medio;
+            bajo = medio + 1;
+        } else {
+            alto = medio - 1;
+        }
+    }
+    return resultado;
+}
+
+/** Compás de la cuadrícula: índices de sus pulsos (el primero puede ser incompleto). */
+export interface Compas {
+    numero: number;
+    pulsos: number[];
+}
+
+/**
+ * Agrupa los pulsos en compases. Los pulsos antes del primer tiempo fuerte
+ * forman una anacrusa (compás incompleto, número 0).
+ */
+export function agruparCompases(
+    totalPulsos: number,
+    primerTiempoFuerte: number,
+    pulsosPorCompas: number,
+): Compas[] {
+    const compases: Compas[] = [];
+    if (primerTiempoFuerte > 0) {
+        compases.push({
+            numero: 0,
+            pulsos: Array.from(
+                { length: Math.min(primerTiempoFuerte, totalPulsos) },
+                (_, i) => i,
+            ),
+        });
+    }
+    for (let i = primerTiempoFuerte; i < totalPulsos; i += pulsosPorCompas) {
+        compases.push({
+            numero: compases.length + (primerTiempoFuerte > 0 ? 0 : 1),
+            pulsos: Array.from(
+                { length: Math.min(pulsosPorCompas, totalPulsos - i) },
+                (_, k) => i + k,
+            ),
+        });
+    }
+    return compases;
+}
+
+/** ¿Hay que escribir el acorde en esta celda? Solo cuando cambia. */
+export function mostrarAcordeEnCelda(
+    celdas: readonly string[],
+    indice: number,
+): boolean {
+    return (
+        celdas[indice] !== SIN_ACORDE &&
+        (indice === 0 || celdas[indice] !== celdas[indice - 1])
+    );
+}

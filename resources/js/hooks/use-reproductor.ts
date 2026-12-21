@@ -9,6 +9,12 @@ export interface UseReproductor {
     alternar: () => void;
     saltarA: (segundos: number) => void;
     adelantar: (segundos: number) => void;
+    /** 0 a 1. */
+    volumen: number;
+    cambiarVolumen: (volumen: number) => void;
+    /** Velocidad de reproducción (1 = normal); no cambia el tono. */
+    velocidad: number;
+    cambiarVelocidad: (velocidad: number) => void;
 }
 
 /**
@@ -21,6 +27,8 @@ export function useReproductor(url: string | null): UseReproductor {
     const [tiempo, setTiempo] = useState(0);
     const [duracion, setDuracion] = useState(0);
     const [reproduciendo, setReproduciendo] = useState(false);
+    const [volumen, setVolumen] = useState(1);
+    const [velocidad, setVelocidad] = useState(1);
 
     useEffect(() => {
         const audio = audioRef.current;
@@ -88,8 +96,30 @@ export function useReproductor(url: string | null): UseReproductor {
         [saltarA],
     );
 
+    const cambiarVolumen = useCallback((nuevo: number) => {
+        const valor = Math.min(1, Math.max(0, nuevo));
+        if (audioRef.current) audioRef.current.volume = valor;
+        setVolumen(valor);
+    }, []);
+
+    const cambiarVelocidad = useCallback((nueva: number) => {
+        const audio = audioRef.current;
+        if (audio) {
+            // Más lento o más rápido sin que la canción suba o baje de tono
+            audio.preservesPitch = true;
+            // defaultPlaybackRate se conserva al cargar otro archivo
+            audio.defaultPlaybackRate = nueva;
+            audio.playbackRate = nueva;
+        }
+        setVelocidad(nueva);
+    }, []);
+
     return {
         audioRef,
+        volumen,
+        cambiarVolumen,
+        velocidad,
+        cambiarVelocidad,
         tiempo,
         duracion,
         reproduciendo,
