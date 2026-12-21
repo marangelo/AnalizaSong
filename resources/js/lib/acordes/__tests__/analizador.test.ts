@@ -130,13 +130,13 @@ describe('progresión C → Am → F → G', () => {
     it.each<MetodoSuavizado>(['hmm', 'mediana', 'ninguno'])(
         'encuentra los cuatro acordes en orden con suavizado "%s"',
         (metodo) => {
-            const { segmentos, duracion: total } = analizarMuestras(
-                senal,
-                TASA,
-                {
-                    metodoSuavizado: metodo,
-                },
-            );
+            const {
+                segmentos,
+                ritmo,
+                duracion: total,
+            } = analizarMuestras(senal, TASA, {
+                metodoSuavizado: metodo,
+            });
 
             expect(sinN(segmentos).map((s) => s.acorde)).toEqual([
                 'C',
@@ -147,10 +147,17 @@ describe('progresión C → Am → F → G', () => {
             expect(segmentos.at(-1)?.acorde).toBe('N');
             expect(total).toBeCloseTo(9, 2);
 
-            // Los cambios caen cerca de los límites reales (±0,3 s)
+            // Los cambios caen sobre un pulso a ±1 pulso del límite real: sin
+            // percusión la rejilla sale de los propios cambios (aquí cada 3,5
+            // pulsos) y el HMM puede llevarlos al inicio de compás más cercano
+            const tolerancia = 60 / ritmo.bpm + 0.05;
             sinN(segmentos).forEach((s, i) => {
-                expect(Math.abs(s.inicio - i * duracion)).toBeLessThan(0.3);
-                expect(Math.abs(s.fin - (i + 1) * duracion)).toBeLessThan(0.3);
+                expect(Math.abs(s.inicio - i * duracion)).toBeLessThan(
+                    tolerancia,
+                );
+                expect(Math.abs(s.fin - (i + 1) * duracion)).toBeLessThan(
+                    tolerancia,
+                );
             });
 
             // Los segmentos cubren toda la canción sin huecos

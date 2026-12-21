@@ -21,11 +21,18 @@ export {
 } from './plantillas';
 export {
     acordesPorPulso,
+    ajustarRejilla,
     analizarRitmo,
     calcularEnvolventeAtaques,
+    elegirTiempoFuerte,
     estimarPeriodo,
-    seguirPulsos,
+    pulsosDeRejilla,
 } from './ritmo';
+export {
+    cromagramaPorPulso,
+    permanenciasPorCompas,
+    segmentosDePulsos,
+} from './sincronizar';
 export { eliminarSegmentosCortos, unirSegmentos } from './segmentos';
 export { filtroMediana, viterbi } from './suavizado';
 export { acordeConCapo, posicionGuitarra, trasteInicial } from './guitarra';

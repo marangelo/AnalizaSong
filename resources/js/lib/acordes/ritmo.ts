@@ -6,8 +6,7 @@ import type { AlProgreso, Ritmo, Segmento } from './tipos';
  * Detección de tempo y pulsos por DSP (sin IA):
  * 1. Envolvente de ataques: flujo espectral del espectro logarítmico.
  * 2. Tempo: autocorrelación de la envolvente con preferencia por ~120 BPM.
- * 3. Pulsos: programación dinámica que busca ataques fuertes separados por
- *    el periodo del tempo (método de Ellis, 2007).
+ * 3. Pulsos: rejilla de tempo constante alineada con los ataques.
  */
 
 /** Envolvente de ataques muestreada a `cuadrosPorSegundo`. */
@@ -24,8 +23,6 @@ const BPM_MAXIMO = 220;
 const BPM_CENTRO = 120;
 /** Ancho de la preferencia de tempo, en octavas. */
 const ANCHO_PREFERENCIA = 1;
-/** Cuánto castiga la DP que dos pulsos se alejen del periodo. */
-const RIGIDEZ = 100;
 const PULSOS_POR_COMPAS = 4;
 
 /**
@@ -157,122 +154,93 @@ export function estimarPeriodo(envolvente: EnvolventeAtaques): number | null {
 }
 
 /**
- * Programación dinámica de Ellis: cada cuadro acumula su fuerza de ataque más
- * el mejor pulso anterior, castigado si la distancia se aleja del periodo.
- * Devuelve los índices de cuadro de los pulsos.
+ * Rejilla de tempo constante: prueba periodos cercanos al estimado (±3 %) y
+ * todas las fases, y se queda con la rejilla cuyos puntos caen sobre más
+ * ataques. Devuelve el periodo y la fase en cuadros.
+ *
+ * Es más simple y estable que seguir golpe a golpe: en música grabada con
+ * tempo fijo (casi todo el pop/rock) los pulsos no "bailan".
  */
-export function seguirPulsos(valores: Float32Array, periodo: number): number[] {
+export function ajustarRejilla(
+    valores: Float32Array,
+    periodo: number,
+): { periodo: number; fase: number } {
     const n = valores.length;
-    if (n === 0) return [];
-
-    // Suaviza la envolvente con una gaussiana proporcional al periodo
-    const radio = Math.max(1, Math.round(periodo));
-    const local = new Float32Array(n);
+    // Suavizado leve: tolera ±1 cuadro (~12 ms) de imprecisión
+    const suave = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-        let suma = 0;
-        for (let d = -radio; d <= radio; d++) {
-            const j = i + d;
-            if (j < 0 || j >= n) continue;
-            const x = (d * 32) / periodo;
-            suma += valores[j] * Math.exp(-0.5 * x * x);
-        }
-        local[i] = suma;
+        suave[i] =
+            0.25 * (valores[i - 1] ?? 0) +
+            0.5 * valores[i] +
+            0.25 * (valores[i + 1] ?? 0);
     }
+    const muestra = (x: number) => {
+        const i = Math.floor(x);
+        if (i < 0 || i + 1 >= n) return 0;
+        const f = x - i;
+        return suave[i] * (1 - f) + suave[i + 1] * f;
+    };
 
-    const acumulado = new Float32Array(n);
-    const anterior = new Int32Array(n).fill(-1);
-    const desde = Math.round(2 * periodo);
-    const hasta = Math.max(1, Math.round(periodo / 2));
-    for (let i = 0; i < n; i++) {
-        let mejor = -Infinity;
-        let indiceMejor = -1;
-        for (let j = Math.max(0, i - desde); j <= i - hasta; j++) {
-            const salto = Math.log((i - j) / periodo);
-            const puntaje = acumulado[j] - RIGIDEZ * salto * salto;
-            if (puntaje > mejor) {
-                mejor = puntaje;
-                indiceMejor = j;
+    let mejor = { periodo, fase: 0 };
+    let mejorPuntaje = -Infinity;
+    for (let ajuste = -0.03; ajuste <= 0.03 + 1e-9; ajuste += 0.001) {
+        const p = periodo * (1 + ajuste);
+        for (let fase = 0; fase < p; fase += 0.25) {
+            let suma = 0;
+            let cuenta = 0;
+            for (let x = fase; x < n; x += p) {
+                suma += muestra(x);
+                cuenta++;
+            }
+            const puntaje = cuenta ? suma / cuenta : 0;
+            if (puntaje > mejorPuntaje) {
+                mejorPuntaje = puntaje;
+                mejor = { periodo: p, fase };
             }
         }
-        acumulado[i] = local[i] + (indiceMejor >= 0 ? Math.max(0, mejor) : 0);
-        anterior[i] = mejor > 0 ? indiceMejor : -1;
     }
-
-    // El último pulso: el mejor acumulado del último periodo
-    let ultimo = n - 1;
-    for (let i = Math.max(0, n - Math.round(periodo)); i < n; i++) {
-        if (acumulado[i] > acumulado[ultimo]) ultimo = i;
-    }
-    const pulsos: number[] = [];
-    for (let i = ultimo; i >= 0; i = anterior[i]) pulsos.push(i);
-    pulsos.reverse();
-
-    // Quita los pulsos de los extremos sin ataques (silencio inicial/final)
-    let sumaCuadrados = 0;
-    for (const p of pulsos) sumaCuadrados += local[p] * local[p];
-    const umbral = 0.5 * Math.sqrt(sumaCuadrados / Math.max(1, pulsos.length));
-    let inicio = 0;
-    let fin = pulsos.length;
-    while (inicio < fin && local[pulsos[inicio]] < umbral) inicio++;
-    while (fin > inicio && local[pulsos[fin - 1]] < umbral) fin--;
-    return pulsos.slice(inicio, fin);
+    return mejor;
 }
 
 /**
- * Extiende los pulsos con el periodo medio para que cubran la canción
- * completa, de 0 a `duracion` (la cuadrícula necesita celdas en el silencio
- * del principio y del final).
+ * Pulsos de una rejilla constante que cubren la canción de 0 a `duracion`
+ * (segundos). `inicio` es cualquier pulso de la rejilla.
  */
-export function extenderPulsos(
-    pulsos: readonly number[],
+export function pulsosDeRejilla(
+    inicio: number,
     periodo: number,
     duracion: number,
 ): number[] {
-    if (pulsos.length === 0 || periodo <= 0) return [];
-    const resultado = [...pulsos];
-    for (let t = resultado[0] - periodo; t > -periodo / 2; t -= periodo) {
-        resultado.unshift(Math.max(0, t));
-    }
-    for (
-        let t = resultado[resultado.length - 1] + periodo;
-        t < duracion - periodo / 2;
-        t += periodo
-    ) {
-        resultado.push(t);
-    }
-    return resultado;
+    if (periodo <= 0) return [];
+    let t = inicio - Math.floor(inicio / periodo) * periodo;
+    // Un pulso que cae apenas antes del 0 (por redondeo) es el del inicio
+    if (t - periodo > -periodo / 4) t -= periodo;
+    const pulsos: number[] = [];
+    for (; t < duracion; t += periodo) pulsos.push(Math.max(0, t));
+    return pulsos;
 }
 
 /**
- * Elige en cuál de los 4 pulsos cae el primer tiempo fuerte del compás:
- * los acordes suelen cambiar al inicio del compás.
+ * Primer tiempo fuerte: la posición del compás (0 a 3) donde más cambian
+ * los acordes de una primera pasada, que suelen cambiar al empezar el compás.
  */
 export function elegirTiempoFuerte(
-    pulsos: readonly number[],
-    segmentos: readonly Segmento[],
-    periodo: number,
+    etiquetas: ArrayLike<number>,
+    pulsosPorCompas = PULSOS_POR_COMPAS,
+    sinAcorde = -1,
 ): number {
-    const conteos = Array.from({ length: PULSOS_POR_COMPAS }, () => 0);
-    const tolerancia = periodo / 2;
-    let p = 0;
-    for (let s = 1; s < segmentos.length; s++) {
+    const conteos = Array.from({ length: pulsosPorCompas }, () => 0);
+    for (let i = 1; i < etiquetas.length; i++) {
         if (
-            segmentos[s].acorde === SIN_ACORDE ||
-            segmentos[s - 1].acorde === SIN_ACORDE
-        )
-            continue;
-        const cambio = segmentos[s].inicio;
-        while (p < pulsos.length - 1 && pulsos[p + 1] <= cambio) p++;
-        const cercano =
-            p < pulsos.length - 1 && pulsos[p + 1] - cambio < cambio - pulsos[p]
-                ? p + 1
-                : p;
-        if (Math.abs(pulsos[cercano] - cambio) <= tolerancia) {
-            conteos[cercano % PULSOS_POR_COMPAS]++;
+            etiquetas[i] !== etiquetas[i - 1] &&
+            etiquetas[i] !== sinAcorde &&
+            etiquetas[i - 1] !== sinAcorde
+        ) {
+            conteos[i % pulsosPorCompas]++;
         }
     }
     let mejor = 0;
-    for (let k = 1; k < PULSOS_POR_COMPAS; k++) {
+    for (let k = 1; k < pulsosPorCompas; k++) {
         if (conteos[k] > conteos[mejor]) mejor = k;
     }
     return mejor;
@@ -282,13 +250,13 @@ export function elegirTiempoFuerte(
 const BPM_RESPALDO = 120;
 
 /**
- * Calcula tempo, pulsos y primer tiempo fuerte de una señal mono.
- * Si no encuentra ritmo usa una cuadrícula fija de 120 BPM (`detectado: false`).
+ * Tempo y pulsos de una señal mono con una rejilla constante. Si no
+ * encuentra ritmo usa 120 BPM (`detectado: false`). El primer tiempo fuerte
+ * lo fija después el analizador, con los acordes.
  */
 export function analizarRitmo(
     muestras: Float32Array,
     tasaMuestreo: number,
-    segmentos: readonly Segmento[],
     alProgreso?: AlProgreso,
 ): Ritmo {
     const duracion = muestras.length / tasaMuestreo;
@@ -300,37 +268,23 @@ export function analizarRitmo(
         alProgreso,
     );
     const fps = envolvente.cuadrosPorSegundo;
-    const periodo = estimarPeriodo(envolvente);
-    const cuadros = periodo ? seguirPulsos(envolvente.valores, periodo) : [];
+    const estimado = estimarPeriodo(envolvente);
 
-    let detectado = cuadros.length >= PULSOS_POR_COMPAS;
-    let periodoSegundos = periodo ? periodo / fps : 60 / BPM_RESPALDO;
-    let pulsos: number[];
-    if (detectado) {
-        const tiempos = cuadros.map((c) => c / fps + envolvente.desfase);
-        // Periodo real: mediana de las distancias entre pulsos
-        const distancias = tiempos
-            .slice(1)
-            .map((t, i) => t - tiempos[i])
-            .sort((a, b) => a - b);
-        periodoSegundos =
-            distancias[Math.floor(distancias.length / 2)] ?? periodoSegundos;
-        pulsos = extenderPulsos(tiempos, periodoSegundos, duracion);
-    } else {
-        detectado = false;
-        periodoSegundos = 60 / BPM_RESPALDO;
-        pulsos = extenderPulsos([0], periodoSegundos, duracion);
+    let periodo = 60 / BPM_RESPALDO;
+    let inicio = 0;
+    let detectado = false;
+    if (estimado) {
+        const rejilla = ajustarRejilla(envolvente.valores, estimado);
+        periodo = rejilla.periodo / fps;
+        inicio = rejilla.fase / fps + envolvente.desfase;
+        detectado = true;
     }
 
     return {
-        bpm: Math.round((60 / periodoSegundos) * 10) / 10,
-        pulsos,
+        bpm: Math.round((60 / periodo) * 10) / 10,
+        pulsos: pulsosDeRejilla(inicio, periodo, duracion),
         pulsosPorCompas: PULSOS_POR_COMPAS,
-        primerTiempoFuerte: elegirTiempoFuerte(
-            pulsos,
-            segmentos,
-            periodoSegundos,
-        ),
+        primerTiempoFuerte: 0,
         detectado,
     };
 }

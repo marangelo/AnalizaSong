@@ -53,6 +53,11 @@ export interface OpcionesHmm {
     umbralEnergia: number;
     /** Qué tan "picuda" es la emisión: mayor = confía más en la similitud. */
     temperatura?: number;
+    /**
+     * Permanencia propia de cada paso (para llegar al paso t). Con pulsos
+     * permite que cambiar de acorde cueste menos al empezar el compás.
+     */
+    permanenciaPorPaso?: ArrayLike<number>;
 }
 
 /**
@@ -82,12 +87,14 @@ export function viterbi(
     const estados = plantillas + 1; // el último estado es N
     const estadoN = plantillas;
     const temperatura = opciones.temperatura ?? 25;
-    const permanencia = Math.min(
-        Math.max(opciones.probabilidadPermanencia, 1e-6),
-        1 - 1e-6,
-    );
-    const logQuedarse = Math.log(permanencia);
-    const logCambiar = Math.log((1 - permanencia) / (estados - 1));
+    const costos = (p: number) => {
+        const permanencia = Math.min(Math.max(p, 1e-6), 1 - 1e-6);
+        return [
+            Math.log(permanencia),
+            Math.log((1 - permanencia) / (estados - 1)),
+        ];
+    };
+    let [logQuedarse, logCambiar] = costos(opciones.probabilidadPermanencia);
 
     const emision = (t: number, s: number): number => {
         const silencio = energias[t] < opciones.umbralEnergia;
@@ -105,6 +112,9 @@ export function viterbi(
     retroceso[0] = new Int32Array(estados).fill(-1);
 
     for (let t = 1; t < total; t++) {
+        if (opciones.permanenciaPorPaso) {
+            [logQuedarse, logCambiar] = costos(opciones.permanenciaPorPaso[t]);
+        }
         let mejorPrevio = 0;
         for (let s = 1; s < estados; s++)
             if (previo[s] > previo[mejorPrevio]) mejorPrevio = s;
