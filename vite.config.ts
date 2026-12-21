@@ -36,15 +36,22 @@ export default defineConfig({
         strictPort: true,
         hmr: { host: 'localhost' },
         watch: {
-            // Los montajes desde Windows no emiten eventos: usar sondeo
+            // Los montajes desde Windows no emiten eventos: usar sondeo. Cada
+            // ronda revisa todos los archivos vigilados; 1 s y la lista de
+            // ignorados mantienen el contenedor de Vite casi en reposo.
             usePolling: process.env.VITE_USAR_SONDEO === 'true',
-            interval: 300,
+            interval: 1000,
             ignored: [
                 '**/.agents/**',
                 '**/.claude/**',
                 '**/.cursor/**',
                 '**/.junie/**',
                 '**/vendor/**',
+                '**/storage/**',
+                '**/bootstrap/cache/**',
+                '**/database/**',
+                '**/tests/**',
+                '**/public/**',
             ],
         },
     },

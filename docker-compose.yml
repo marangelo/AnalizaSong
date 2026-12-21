@@ -44,7 +44,9 @@ services:
       - ENTRYPOINT=/app/Songs/docker/app/preparar.sh
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/up"]
-      interval: 5s
+      # Cada 5 s mientras arranca; después basta cada 30 s
+      start_interval: 5s
+      interval: 30s
       timeout: 5s
       retries: 5
       # La primera vez composer install puede tardar varios minutos

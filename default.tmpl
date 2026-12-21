@@ -7,6 +7,13 @@ server {
 
     location = /favicon.ico { log_not_found off; access_log off; }
     location = /robots.txt  { log_not_found off; access_log off; }
+    # Chequeo de salud de Docker: no llenar el log
+    location = /up {
+        access_log off;
+        fastcgi_pass {{ .Env.NGINX_PHP_FPM }};
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+    }
 
     client_max_body_size {{ .Env.NGINX_CLIENT_MAX_BODY_SIZE }};
 
