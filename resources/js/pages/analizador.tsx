@@ -361,6 +361,7 @@ export default function Analizador() {
                                     alCambiarVelocidad={
                                         reproductor.cambiarVelocidad
                                     }
+                                    bpm={ritmo.detectado ? ritmo.bpm : null}
                                     capo={capo}
                                     alCambiarCapo={setCapo}
                                     semitonos={semitonos}

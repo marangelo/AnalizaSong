@@ -6,6 +6,7 @@ import {
     indicePulso,
     indiceSegmento,
     mostrarAcordeEnCelda,
+    siguienteTempo,
     nombreAccesible,
     siguienteAcorde,
 } from './utilidades';
@@ -72,5 +73,19 @@ describe('cuadrícula de pulsos', () => {
             false,
             true,
         ]);
+    });
+});
+
+describe('tempo en BPM', () => {
+    it('baja y sube en múltiplos de 5 BPM', () => {
+        expect(siguienteTempo(134, -1, 134)).toBe(130);
+        expect(siguienteTempo(130, -1, 134)).toBe(125);
+        expect(siguienteTempo(134, 1, 134)).toBe(135);
+        expect(siguienteTempo(135, 1, 134)).toBe(140);
+    });
+
+    it('no sale del 50 % al 150 % del original', () => {
+        expect(siguienteTempo(70, -1, 134)).toBe(67);
+        expect(siguienteTempo(200, 1, 134)).toBe(201);
     });
 });

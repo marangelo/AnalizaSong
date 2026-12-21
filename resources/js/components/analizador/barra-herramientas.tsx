@@ -18,12 +18,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { MetodoSuavizado, PreferenciaAlteracion } from '@/lib/acordes';
 import { cn } from '@/lib/utils';
+import { siguienteTempo } from './utilidades';
 
 interface Props {
     volumen: number;
     alCambiarVolumen: (volumen: number) => void;
     velocidad: number;
     alCambiarVelocidad: (velocidad: number) => void;
+    /** Tempo detectado de la canción; null si no se detectó ritmo. */
+    bpm: number | null;
     capo: number;
     alCambiarCapo: (capo: number) => void;
     semitonos: number;
@@ -69,7 +72,9 @@ function Paso({
     min,
     max,
     paso = 1,
+    siguiente,
     alCambiar,
+    alReiniciar,
     nombre,
     descripcion,
 }: {
@@ -78,13 +83,22 @@ function Paso({
     min: number;
     max: number;
     paso?: number;
+    /** Cálculo propio del siguiente valor (en lugar de sumar `paso`). */
+    siguiente?: (valor: number, direccion: 1 | -1) => number;
     alCambiar: (valor: number) => void;
+    /** Si se indica, tocar el valor lo devuelve al original. */
+    alReiniciar?: () => void;
     nombre: string;
     descripcion: string;
 }) {
-    const ajustar = (delta: number) =>
+    const ajustar = (direccion: 1 | -1) =>
         alCambiar(
-            Math.round(Math.min(max, Math.max(min, valor + delta)) * 100) / 100,
+            siguiente
+                ? siguiente(valor, direccion)
+                : Math.round(
+                      Math.min(max, Math.max(min, valor + direccion * paso)) *
+                          100,
+                  ) / 100,
         );
     const boton =
         'flex h-11 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-30';
@@ -93,23 +107,35 @@ function Paso({
             <button
                 type="button"
                 className={boton}
-                onClick={() => ajustar(-paso)}
+                onClick={() => ajustar(-1)}
                 disabled={valor <= min}
                 aria-label={`Bajar ${nombre}`}
             >
                 <ChevronDown className="size-4" />
             </button>
-            <output
-                aria-live="polite"
-                aria-label={descripcion}
-                className="min-w-12 text-center text-sm font-semibold tabular-nums"
-            >
-                {texto}
-            </output>
+            {alReiniciar ? (
+                <button
+                    type="button"
+                    onClick={alReiniciar}
+                    aria-live="polite"
+                    aria-label={`${descripcion}. Tocar para volver al original`}
+                    className="min-w-12 rounded-md px-1 text-center text-sm font-semibold tabular-nums underline decoration-dotted underline-offset-4 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    {texto}
+                </button>
+            ) : (
+                <output
+                    aria-live="polite"
+                    aria-label={descripcion}
+                    className="min-w-12 text-center text-sm font-semibold tabular-nums"
+                >
+                    {texto}
+                </output>
+            )}
             <button
                 type="button"
                 className={boton}
-                onClick={() => ajustar(paso)}
+                onClick={() => ajustar(1)}
                 disabled={valor >= max}
                 aria-label={`Subir ${nombre}`}
             >
@@ -133,6 +159,7 @@ export function BarraHerramientas({
     alCambiarVolumen,
     velocidad,
     alCambiarVelocidad,
+    bpm,
     capo,
     alCambiarCapo,
     semitonos,
@@ -179,16 +206,38 @@ export function BarraHerramientas({
             </Herramienta>
 
             <Herramienta etiqueta="Tempo" id="h-tempo">
-                <Paso
-                    valor={velocidad}
-                    texto={`${Math.round(velocidad * 100)}%`}
-                    min={0.5}
-                    max={1.5}
-                    paso={0.05}
-                    alCambiar={alCambiarVelocidad}
-                    nombre="tempo"
-                    descripcion={`Tempo al ${Math.round(velocidad * 100)} por ciento`}
-                />
+                {bpm ? (
+                    // En BPM: el tempo al que suena ahora (original × velocidad)
+                    <Paso
+                        valor={Math.round(bpm * velocidad)}
+                        texto={`${Math.round(bpm * velocidad)} BPM`}
+                        min={Math.ceil(bpm * 0.5)}
+                        max={Math.floor(bpm * 1.5)}
+                        siguiente={(actual, direccion) =>
+                            siguienteTempo(actual, direccion, bpm)
+                        }
+                        alCambiar={(nuevo) => alCambiarVelocidad(nuevo / bpm)}
+                        alReiniciar={
+                            velocidad !== 1
+                                ? () => alCambiarVelocidad(1)
+                                : undefined
+                        }
+                        nombre="tempo"
+                        descripcion={`Tempo: ${Math.round(bpm * velocidad)} BPM${velocidad !== 1 ? `, original ${Math.round(bpm)}` : ''}`}
+                    />
+                ) : (
+                    // Sin ritmo detectado no hay BPM fiable: porcentaje
+                    <Paso
+                        valor={velocidad}
+                        texto={`${Math.round(velocidad * 100)}%`}
+                        min={0.5}
+                        max={1.5}
+                        paso={0.05}
+                        alCambiar={alCambiarVelocidad}
+                        nombre="tempo"
+                        descripcion={`Tempo al ${Math.round(velocidad * 100)} por ciento`}
+                    />
+                )}
             </Herramienta>
 
             <Herramienta etiqueta="Capo" id="h-capo">

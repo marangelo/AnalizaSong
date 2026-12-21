@@ -101,3 +101,22 @@ export function mostrarAcordeEnCelda(
         (indice === 0 || celdas[indice] !== celdas[indice - 1])
     );
 }
+
+/**
+ * Siguiente tempo al bajar o subir: múltiplos de 5 BPM (134 → 130 → 125,
+ * 134 → 135 → 140), sin salir del 50 % al 150 % del tempo original.
+ */
+export function siguienteTempo(
+    actual: number,
+    direccion: 1 | -1,
+    original: number,
+): number {
+    const destino =
+        direccion > 0
+            ? Math.floor(actual / 5) * 5 + 5
+            : Math.ceil(actual / 5) * 5 - 5;
+    return Math.min(
+        Math.floor(original * 1.5),
+        Math.max(Math.ceil(original * 0.5), destino),
+    );
+}
