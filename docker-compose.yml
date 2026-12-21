@@ -1,23 +1,15 @@
-# vendor/ y node_modules/ viven en volúmenes de Docker: leerlos desde el
-# montaje de Windows (E:\) hace que cada petición tarde ~20 s en lugar de ~0,5 s.
-x-volumenes-app: &volumenes-app
-  - "./:/app/Songs"
-  - "vendor_songs:/app/Songs/vendor"
-  - "node_modules_songs:/app/Songs/node_modules"
-
-x-app: &app
-  build:
-    context: ./docker/app
-  image: detector-acordes/app:dev
-  working_dir: /app/Songs
-  volumes: *volumenes-app
-
+# Volúmenes de los dos servicios:
+#   ./                  -> tu código (lo editas en Windows)
+#   vendor_songs        -> vendor/ (composer)    } dentro de Docker: leerlos desde
+#   node_modules_songs  -> node_modules/ (pnpm)  } E:\ tardaba ~19 s por petición
 services:
   # PHP 8.4 + nginx: sirve Laravel en http://localhost:84
   web_songs:
-    <<: *app
+    build: ./docker/app
+    image: detector-acordes/app:dev
     container_name: cn_songs_app
     restart: unless-stopped
+    working_dir: /app/Songs
     volumes:
       - "./:/app/Songs"
       - "vendor_songs:/app/Songs/vendor"
@@ -54,9 +46,15 @@ services:
 
   # Servidor de desarrollo de Vite (misma imagen: Wayfinder necesita PHP)
   node_songs:
-    <<: *app
+    build: ./docker/app
+    image: detector-acordes/app:dev
     container_name: cn_songs_node
     restart: unless-stopped
+    working_dir: /app/Songs
+    volumes:
+      - "./:/app/Songs"
+      - "vendor_songs:/app/Songs/vendor"
+      - "node_modules_songs:/app/Songs/node_modules"
     ports:
       - "5173:5173"
     environment:
