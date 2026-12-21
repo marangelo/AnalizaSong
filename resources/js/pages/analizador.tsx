@@ -432,6 +432,9 @@ export default function Analizador() {
                                                 ? actual.acorde
                                                 : null
                                         }
+                                        acordeSiguiente={
+                                            siguiente?.acorde ?? null
+                                        }
                                         tiempo={reproductor.tiempo}
                                         alSaltar={reproductor.saltarA}
                                         tamano={tamano}

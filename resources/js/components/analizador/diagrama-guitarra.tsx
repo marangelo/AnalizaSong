@@ -23,7 +23,8 @@ interface Props {
 /**
  * Diagrama de guitarra: cuerdas verticales (6.ª a la izquierda), trastes
  * horizontales, puntos con el número de dedo y cejilla. Usa `currentColor`,
- * así que hereda el color del texto (claro/oscuro).
+ * así que hereda el color del texto (claro/oscuro). Los números de dedo usan
+ * `--diagrama-hueco` (por defecto el fondo) para verse sobre los puntos.
  */
 export const DiagramaGuitarra = memo(function DiagramaGuitarra({
     acorde,
@@ -131,7 +132,9 @@ export const DiagramaGuitarra = memo(function DiagramaGuitarra({
                         textAnchor="middle"
                         fontSize={7}
                         fontWeight={600}
-                        className="fill-background"
+                        style={{
+                            fill: 'var(--diagrama-hueco, var(--background))',
+                        }}
                     >
                         1
                     </text>
@@ -165,7 +168,9 @@ export const DiagramaGuitarra = memo(function DiagramaGuitarra({
                                 textAnchor="middle"
                                 fontSize={7}
                                 fontWeight={600}
-                                className="fill-background"
+                                style={{
+                                    fill: 'var(--diagrama-hueco, var(--background))',
+                                }}
                             >
                                 {dedos[c]}
                             </text>

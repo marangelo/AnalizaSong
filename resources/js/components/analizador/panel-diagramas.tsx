@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import { posicionGuitarra, SIN_ACORDE } from '@/lib/acordes';
 import type { Segmento } from '@/lib/acordes';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,8 @@ interface Props {
     /** Segmentos ya transpuestos (y con capo aplicado). */
     segmentos: readonly Segmento[];
     acordeActual: string | null;
+    /** El que suena después (se marca con borde punteado). */
+    acordeSiguiente: string | null;
     tiempo: number;
     alSaltar: (segundos: number) => void;
     /** 0 = pequeño, 1 = normal, 2 = grande. */
@@ -29,6 +32,7 @@ const COLUMNAS = [
 export function PanelDiagramas({
     segmentos,
     acordeActual,
+    acordeSiguiente,
     tiempo,
     alSaltar,
     tamano,
@@ -60,6 +64,7 @@ export function PanelDiagramas({
         <ul className={cn('grid gap-2', COLUMNAS[tamano])}>
             {acordes.map((acorde) => {
                 const actual = acorde === acordeActual;
+                const sigue = !actual && acorde === acordeSiguiente;
                 const conDiagrama = posicionGuitarra(acorde) !== null;
                 return (
                     <li key={acorde}>
@@ -67,11 +72,21 @@ export function PanelDiagramas({
                             type="button"
                             onClick={() => saltarAlSiguiente(acorde)}
                             aria-current={actual ? 'true' : undefined}
-                            aria-label={`${nombreAccesible(acorde)}: ir a la siguiente vez que suena`}
+                            aria-label={`${nombreAccesible(acorde)}${actual ? ' (suena ahora)' : sigue ? ' (sigue)' : ''}: ir a la siguiente vez que suena`}
+                            style={
+                                actual
+                                    ? ({
+                                          '--diagrama-hueco':
+                                              'var(--foreground)',
+                                      } as CSSProperties)
+                                    : undefined
+                            }
                             className={cn(
-                                'flex w-full flex-col items-center gap-1 rounded-xl px-1 pt-2 pb-1.5 transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                                'flex w-full flex-col items-center gap-1 rounded-xl px-1 pt-2 pb-1.5 transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none',
                                 actual &&
-                                    'bg-accent ring-2 ring-foreground/70 hover:bg-accent',
+                                    'bg-foreground text-background shadow-md hover:bg-foreground',
+                                sigue &&
+                                    'outline-2 outline-offset-[-2px] outline-foreground/35 outline-dashed',
                             )}
                         >
                             {conDiagrama ? (
@@ -91,6 +106,19 @@ export function PanelDiagramas({
                             )}
                             <span className="text-sm font-semibold">
                                 {acorde}
+                            </span>
+                            {/* Siempre ocupa su línea: las tarjetas no saltan */}
+                            <span
+                                aria-hidden
+                                className={cn(
+                                    'text-[10px] leading-none font-medium tracking-wide uppercase',
+                                    actual
+                                        ? 'text-background/80'
+                                        : 'text-muted-foreground',
+                                    !actual && !sigue && 'invisible',
+                                )}
+                            >
+                                {actual ? 'Suena' : 'Sigue'}
                             </span>
                         </button>
                     </li>
