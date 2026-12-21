@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BarraHerramientas } from '@/components/analizador/barra-herramientas';
 import { BarraProgreso } from '@/components/analizador/barra-progreso';
 import { CarrilPulsos } from '@/components/analizador/carril-pulsos';
-import { CuadriculaCompases } from '@/components/analizador/cuadricula-compases';
-import { ListaAcordes } from '@/components/analizador/lista-acordes';
 import { MiniReproductor } from '@/components/analizador/mini-reproductor';
 import { PanelDiagramas } from '@/components/analizador/panel-diagramas';
 import { ProgresoAnalisis } from '@/components/analizador/progreso-analisis';
@@ -23,15 +21,6 @@ import { useAnalizadorAcordes } from '@/hooks/use-analizador-acordes';
 import { useReproductor } from '@/hooks/use-reproductor';
 import { acordesPorPulso, transponerSegmentos } from '@/lib/acordes';
 import type { MetodoSuavizado, PreferenciaAlteracion } from '@/lib/acordes';
-import { cn } from '@/lib/utils';
-
-type Pestana = 'diagramas' | 'cuadricula' | 'lista';
-
-const PESTANAS: { valor: Pestana; titulo: string }[] = [
-    { valor: 'diagramas', titulo: 'Diagramas' },
-    { valor: 'cuadricula', titulo: 'Cuadrícula' },
-    { valor: 'lista', titulo: 'Lista' },
-];
 
 /** Nombre del archivo sin la extensión. */
 const tituloDeArchivo = (nombre: string) => nombre.replace(/\.[^.]+$/, '');
@@ -57,7 +46,6 @@ export default function Analizador() {
     const [preferencia, setPreferencia] =
         useState<PreferenciaAlteracion>('sostenidos');
     const [capo, setCapo] = useState(0);
-    const [pestana, setPestana] = useState<Pestana>('diagramas');
     const [tamano, setTamano] = useState(1);
     const [cabeceraVisible, setCabeceraVisible] = useState(true);
     const cabeceraRef = useRef<HTMLDivElement>(null);
@@ -398,118 +386,56 @@ export default function Analizador() {
                             </section>
 
                             <section aria-label="Acordes de la canción">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h2 className="text-lg font-semibold tracking-tight">
+                                        Acordes
+                                    </h2>
                                     <div
-                                        role="tablist"
-                                        aria-label="Vista de acordes"
-                                        className="inline-flex rounded-xl bg-muted p-1"
+                                        role="group"
+                                        aria-label="Tamaño"
+                                        className="inline-flex overflow-hidden rounded-xl border"
                                     >
-                                        {PESTANAS.map((p) => (
-                                            <button
-                                                key={p.valor}
-                                                type="button"
-                                                role="tab"
-                                                id={`pestana-${p.valor}`}
-                                                aria-selected={
-                                                    pestana === p.valor
-                                                }
-                                                aria-controls="panel-acordes"
-                                                onClick={() =>
-                                                    setPestana(p.valor)
-                                                }
-                                                className={cn(
-                                                    'h-10 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4',
-                                                    pestana === p.valor &&
-                                                        'bg-background text-foreground shadow-sm',
-                                                )}
-                                            >
-                                                {p.titulo}
-                                            </button>
-                                        ))}
-                                    </div>
-                                    {pestana !== 'lista' && (
-                                        <div
-                                            role="group"
-                                            aria-label="Tamaño"
-                                            className="inline-flex overflow-hidden rounded-xl border"
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setTamano((t) =>
+                                                    Math.max(0, t - 1),
+                                                )
+                                            }
+                                            disabled={tamano === 0}
+                                            aria-label="Más pequeño"
+                                            className="h-11 w-12 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40"
                                         >
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setTamano((t) =>
-                                                        Math.max(0, t - 1),
-                                                    )
-                                                }
-                                                disabled={tamano === 0}
-                                                aria-label="Más pequeño"
-                                                className="h-11 w-12 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40"
-                                            >
-                                                A−
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setTamano((t) =>
-                                                        Math.min(2, t + 1),
-                                                    )
-                                                }
-                                                disabled={tamano === 2}
-                                                aria-label="Más grande"
-                                                className="h-11 w-12 border-l text-base font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40"
-                                            >
-                                                A+
-                                            </button>
-                                        </div>
-                                    )}
+                                            A−
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setTamano((t) =>
+                                                    Math.min(2, t + 1),
+                                                )
+                                            }
+                                            disabled={tamano === 2}
+                                            aria-label="Más grande"
+                                            className="h-11 w-12 border-l text-base font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40"
+                                        >
+                                            A+
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <div
-                                    id="panel-acordes"
-                                    role="tabpanel"
-                                    aria-labelledby={`pestana-${pestana}`}
-                                    className="mt-5"
-                                >
-                                    {pestana === 'diagramas' && (
-                                        <PanelDiagramas
-                                            segmentos={segmentos}
-                                            acordeActual={
-                                                actual && actual.acorde !== 'N'
-                                                    ? actual.acorde
-                                                    : null
-                                            }
-                                            tiempo={reproductor.tiempo}
-                                            alSaltar={reproductor.saltarA}
-                                            tamano={tamano}
-                                        />
-                                    )}
-                                    {pestana === 'cuadricula' && (
-                                        <CuadriculaCompases
-                                            celdas={celdas}
-                                            pulsos={ritmo.pulsos}
-                                            primerTiempoFuerte={
-                                                ritmo.primerTiempoFuerte
-                                            }
-                                            pulsosPorCompas={
-                                                ritmo.pulsosPorCompas
-                                            }
-                                            indiceActual={pulsoActual}
-                                            seguir={reproductor.reproduciendo}
-                                            alSaltar={reproductor.saltarA}
-                                            tamano={tamano}
-                                        />
-                                    )}
-                                    {pestana === 'lista' && (
-                                        <div className="max-w-md">
-                                            <ListaAcordes
-                                                segmentos={segmentos}
-                                                indiceActual={indiceActual}
-                                                alSaltar={reproductor.saltarA}
-                                                seguir={
-                                                    reproductor.reproduciendo
-                                                }
-                                            />
-                                        </div>
-                                    )}
+                                <div className="mt-5">
+                                    <PanelDiagramas
+                                        segmentos={segmentos}
+                                        acordeActual={
+                                            actual && actual.acorde !== 'N'
+                                                ? actual.acorde
+                                                : null
+                                        }
+                                        tiempo={reproductor.tiempo}
+                                        alSaltar={reproductor.saltarA}
+                                        tamano={tamano}
+                                    />
                                 </div>
 
                                 <p className="mt-6 text-xs text-muted-foreground">

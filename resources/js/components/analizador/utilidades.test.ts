@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { Segmento } from '@/lib/acordes';
 import {
-    agruparCompases,
     estiloAcorde,
     formatearTiempo,
     indicePulso,
@@ -62,18 +61,6 @@ describe('cuadrícula de pulsos', () => {
         expect(indicePulso(pulsos, 9)).toBe(3);
         expect(indicePulso(pulsos, -1)).toBe(-1);
         expect(indicePulso([], 1)).toBe(-1);
-    });
-
-    it('agruparCompases separa la anacrusa y completa compases de 4', () => {
-        expect(agruparCompases(10, 2, 4)).toEqual([
-            { numero: 0, pulsos: [0, 1] },
-            { numero: 1, pulsos: [2, 3, 4, 5] },
-            { numero: 2, pulsos: [6, 7, 8, 9] },
-        ]);
-        expect(agruparCompases(6, 0, 4)).toEqual([
-            { numero: 1, pulsos: [0, 1, 2, 3] },
-            { numero: 2, pulsos: [4, 5] },
-        ]);
     });
 
     it('solo escribe el acorde cuando cambia', () => {
