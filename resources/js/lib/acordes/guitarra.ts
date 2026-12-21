@@ -55,10 +55,10 @@ const MENORES: Record<number, Forma> = {
 
 function crearPosicion([trastes, dedos, cejilla]: Forma): PosicionGuitarra {
     return {
-        trastes: [...trastes].map((c) =>
-            c === 'x' ? null : Number.parseInt(c, 36),
-        ),
-        dedos: [...dedos].map(Number),
+        trastes: trastes
+            .split('')
+            .map((c) => (c === 'x' ? null : Number.parseInt(c, 36))),
+        dedos: dedos.split('').map(Number),
         ...(cejilla ? { cejilla } : {}),
     };
 }
