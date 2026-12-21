@@ -11,8 +11,8 @@ Subes un MP3, WAV u OGG y la app lo muestra como un editor musical:
   (50–150 % sin cambiar el tono), **capo** y **transponer**.
 - **Fila de pulsos** que avanza con la canción: una celda por pulso, una línea
   gruesa en cada compás y el acorde escrito cuando cambia.
-- Tres vistas: **diagramas de guitarra** de los acordes de la canción,
-  **cuadrícula de compases** y **lista**. Tocar cualquiera salta a ese punto.
+- **Diagramas de guitarra** de los acordes de la canción; el que suena se
+  marca y tocar uno salta a la siguiente vez que aparece.
 
 ## Requisitos
 
@@ -94,29 +94,31 @@ en la fase 2).
 4. **Plantillas** (`plantillas.ts`): un vector binario por acorde (C mayor =
    C, E, G). En la fase 1 son 24: 12 mayores y 12 menores. El registro ya trae
    `7`, `maj7`, `m7`, `sus2`, `sus4` y `dim` listos para activar.
-5. **Clasificar** (`clasificador.ts`): similitud coseno entre cada ventana y
-   cada plantilla. Si la energía o la mejor similitud quedan por debajo de un
-   umbral, la ventana se marca **N** (sin acorde).
-6. **Suavizar** (`suavizado.ts`), a elegir en la interfaz:
-    - **HMM + Viterbi** (por defecto): los estados son los 24 acordes más N, la
-      emisión sale de la similitud y la matriz de transición favorece quedarse en
-      el mismo acorde (`probabilidadPermanencia` = 0,97). Viterbi encuentra la
-      secuencia más probable en O(T·S).
-    - **Filtro de mediana**: mediana de la similitud de cada plantilla a lo largo
-      del tiempo (un acorde es una categoría y no tiene "mediana"); luego se
-      vuelve a elegir la mejor.
-7. **Segmentos** (`segmentos.ts`): se unen las ventanas consecutivas iguales en
-   `{ acorde, inicio, fin, confianza }` y se absorben los tramos de menos de
-   0,3 s.
-8. **Web Worker** (`analizador.worker.ts`, `cliente.ts`): los pasos 2 a 7
-   corren fuera del hilo principal y reportan el progreso, así la interfaz no se
-   congela. Una canción de 3 minutos tarda unos 7 s en analizarse.
-9. **Tempo y pulsos** (`ritmo.ts`): la envolvente de ataques es el flujo
+5. **Tempo y pulsos** (`ritmo.ts`): la envolvente de ataques es el flujo
    espectral (cuánto sube el espectro logarítmico entre ventanas de 1024
    muestras, salto de 256). El tempo sale de su autocorrelación, con
-   preferencia por ~120 BPM; los pulsos, de una programación dinámica (Ellis, 2007) que busca ataques fuertes separados por ese periodo. El primer tiempo
-   del compás (4/4) se ubica donde más cambian los acordes. Si no hay ritmo
-   claro se usa una cuadrícula fija de 120 BPM.
+   preferencia por ~120 BPM. Los pulsos forman una **rejilla de tempo
+   constante**: se prueban periodos a ±3 % y todas las fases, y gana la
+   rejilla que cae sobre más ataques. Si no hay ritmo claro se usan 120 BPM.
+6. **Un acorde por pulso** (`sincronizar.ts`, `clasificador.ts`): el
+   cromagrama se promedia dentro de cada pulso (ponderado por energía) y se
+   compara con cada plantilla por similitud coseno. Si la energía o la mejor
+   similitud quedan bajo un umbral, el pulso es **N** (sin acorde). Así los
+   cambios de acorde caen siempre sobre un pulso.
+7. **Compás y suavizado** (`suavizado.ts`), a elegir en la interfaz:
+    - **HMM + Viterbi** (por defecto): los estados son los 24 acordes más N y
+      la emisión sale de la similitud. Una primera pasada ubica en qué pulso
+      del compás (4/4) suelen cambiar los acordes; la segunda cobra menos por
+      cambiar al inicio del compás (permanencia 0,6) que a mitad (0,9) o en
+      los otros pulsos (0,98). Viterbi encuentra la secuencia más probable en
+      O(T·S).
+    - **Filtro de mediana**: mediana de 3 pulsos de la similitud de cada
+      plantilla; luego se vuelve a elegir la mejor.
+8. **Segmentos** (`sincronizar.ts`): los pulsos consecutivos con el mismo
+   acorde se unen en `{ acorde, inicio, fin, confianza }`.
+9. **Web Worker** (`analizador.worker.ts`, `cliente.ts`): todo corre fuera
+   del hilo principal y reporta el progreso, así la interfaz no se congela.
+   Una canción de 3 minutos tarda unos 7 s en analizarse.
 
 La transposición (`transponer.ts`) usa Tonal.js y respeta la preferencia por
 sostenidos o bemoles. Los diagramas (`guitarra.ts`) tienen formas abiertas y
@@ -136,19 +138,23 @@ esperada de **~60–75 % en pop/rock**. Úsalo como guía, no como partitura.
   mucha distorsión bajan la precisión.
 - **Afinación**: se asume La = 440 Hz. Una grabación desafinada medio semitono
   puede confundir acordes vecinos.
-- **Cambios muy rápidos** (menos de ~0,3 s) se suavizan y pueden perderse.
+- **Cambios dentro del pulso** se pierden: hay un acorde por pulso, y el HMM
+  prefiere cambiar al inicio del compás.
 - **Sin tonalidad**: no se estima la tonalidad de la canción (fase 2).
 - **Compás de 4/4 siempre**: los valses (3/4) y compases irregulares se
-  dibujan en grupos de 4. En canciones sin percusión o con tempo libre los
-  pulsos pueden no coincidir con la música.
+  dibujan en grupos de 4.
+- **Tempo constante**: la rejilla asume que el tempo no cambia. En grabaciones
+  en vivo sin metrónomo, con _ritardando_ o sin percusión, los pulsos pueden
+  irse corriendo respecto de la música.
 
 ## Pruebas
 
-- **Vitest** (95 pruebas): acordes sintéticos generados con senoidales (C =
+- **Vitest** (98 pruebas): acordes sintéticos generados con senoidales (C =
   C4+E4+G4, Am = A3+C4+E4, G, Em, F, D, F#m, A#), inversiones, ruido de fondo,
   silencio, 44,1/48 kHz, la progresión C–Am–F–G con los tres métodos de
   suavizado, mediana y Viterbi con secuencias ruidosas, el protocolo del worker,
   la transposición, tempo y pulsos con pistas de golpes a 90/100/120/140 BPM,
+  cambios de acorde al inicio del compás con anacrusa,
   las 24 posiciones de guitarra (cuerda por cuerda) y las utilidades de la
   interfaz.
 - **PHPUnit** (42 pruebas): las del starter kit (autenticación, ajustes) más la
