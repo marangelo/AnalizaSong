@@ -427,16 +427,6 @@ export default function Analizador() {
                                 <div className="mt-5">
                                     <PanelDiagramas
                                         segmentos={segmentos}
-                                        acordeActual={
-                                            actual && actual.acorde !== 'N'
-                                                ? actual.acorde
-                                                : null
-                                        }
-                                        acordeSiguiente={
-                                            siguiente?.acorde ?? null
-                                        }
-                                        tiempo={reproductor.tiempo}
-                                        alSaltar={reproductor.saltarA}
                                         tamano={tamano}
                                     />
                                 </div>
