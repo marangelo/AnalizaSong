@@ -12,7 +12,7 @@ acorde y transponer la canción en semitonos.
 ## Requisitos
 
 - **Docker** con **Docker Compose v2** (probado con Kiri y Docker 27).
-- Puertos libres: **84** (app), **5173** (Vite) y **3307** (MySQL).
+- Puertos libres: **84** (app) y **5173** (Vite).
 - Nada más: PHP, Composer, Node y pnpm corren dentro de los contenedores.
 
 ## Levantar el proyecto
@@ -49,11 +49,15 @@ página antes de que Vite termine de arrancar, se verá sin estilos; recarga.
 | ------------ | ---------------------------------------- | --------------------------------------------------------------------- |
 | `web_songs`  | `kooldev/php:8.4-nginx` + Node 24 y pnpm | Laravel con nginx en el puerto 84                                     |
 | `node_songs` | la misma imagen                          | Servidor de Vite (5173). Lleva PHP porque Wayfinder ejecuta `artisan` |
-| `db_songs`   | `mysql:8.4`                              | Base de datos (se usará en la fase 2)                                 |
 
 `vendor/` y `node_modules/` viven en **volúmenes de Docker**, no en la carpeta
 del proyecto: leerlos a través del montaje de Windows hacía que cada petición
 tardara ~19 s (ahora ~0,5 s). Por eso tu editor no ve esas carpetas.
+
+**Sin servidor de base de datos.** El analizador corre en el navegador y no
+guarda nada. Sesiones y caché van en archivos; el login del starter kit (que
+hoy no se usa) guarda sus usuarios en SQLite, `database/database.sqlite`, que
+el contenedor crea solo.
 
 ## Stack
 
@@ -142,7 +146,8 @@ resources/js/pages/analizador.tsx     Página principal ("/")
 
 ## Fase 2 (planeada)
 
-- Guardar las canciones analizadas por usuario en MySQL. La autenticación del
+- Guardar las canciones analizadas por usuario (SQLite basta; MySQL solo si
+  algún día se publica para muchos usuarios). La autenticación del
   starter kit (registro, 2FA, passkeys) ya está activa; `/dashboard` hoy
   redirige al analizador.
 - Detección en vivo con el micrófono: `analizarMuestras` recibe muestras de

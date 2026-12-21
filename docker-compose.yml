@@ -42,9 +42,6 @@ services:
       - VIEW_COMPILED_PATH=/tmp/vistas-compiladas
       # Antes de arrancar: .env, composer install, APP_KEY y migraciones
       - ENTRYPOINT=/app/Songs/docker/app/preparar.sh
-    depends_on:
-      db_songs:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/up"]
       interval: 5s
@@ -73,26 +70,8 @@ services:
       web_songs:
         condition: service_healthy
 
-  # MySQL (se usará en la fase 2)
-  db_songs:
-    container_name: cn_songs_db
-    image: mysql:8.4
-    restart: unless-stopped
-    ports:
-      - "3307:3306"
-    environment:
-      MYSQL_DATABASE: detector_acordes
-      MYSQL_USER: songs
-      MYSQL_PASSWORD: songs
-      MYSQL_ROOT_PASSWORD: root
-    volumes:
-      - db_songs_datos:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-      interval: 5s
-      retries: 20
-
+# Sin servidor de base de datos: el analizador corre en el navegador y no
+# guarda nada. El login usa SQLite (database/database.sqlite).
 volumes:
-  db_songs_datos:
   vendor_songs:
   node_modules_songs:

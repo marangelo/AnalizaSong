@@ -21,6 +21,11 @@ if ! grep -qE '^APP_KEY=.+' .env; then
     php artisan key:generate --force
 fi
 
+if [ ! -f database/database.sqlite ]; then
+    echo "[preparar] Creando database/database.sqlite"
+    touch database/database.sqlite
+fi
+
 echo "[preparar] Migraciones"
 php artisan migrate --force --no-interaction
 
