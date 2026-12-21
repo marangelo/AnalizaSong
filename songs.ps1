@@ -44,9 +44,9 @@ function Wait-Vite {
 
 function Start-Entorno {
     # El contenedor web_songs se prepara solo (.env, composer, APP_KEY,
-    # migraciones; ver docker/app/preparar.sh). Aquí solo se espera a Vite
+    # migraciones; ver docker/preparar.sh). Aquí solo se espera a Vite
     # y se abre el navegador.
-    Invoke-Compose up -d --build
+    Invoke-Compose up -d
     Wait-Vite
     Write-Host "✅ Listo: $UrlApp"
     Start-Process $UrlApp
@@ -60,13 +60,13 @@ switch ($Comando) {
     'logs'         { Invoke-Compose logs -f --tail=100 @Argumentos }
     # Vite ya corre en node_songs (`pnpm run dev`); esto muestra su salida
     'dev'          { Invoke-Compose logs -f --tail=50 node_songs }
-    'pruebas'      { Invoke-App php artisan test; Invoke-Node pnpm run test }
+    'pruebas'      { Invoke-App php artisan test; Invoke-Node npx -y pnpm@10 run test }
     'pruebas:php'  { Invoke-App php artisan test @Argumentos }
-    'pruebas:js'   { Invoke-Node pnpm run test @Argumentos }
-    'build'        { Invoke-Node pnpm run build }
+    'pruebas:js'   { Invoke-Node npx -y pnpm@10 run test @Argumentos }
+    'build'        { Invoke-Node npx -y pnpm@10 run build }
     'artisan'      { Invoke-App php artisan @Argumentos }
     'composer'     { Invoke-App composer @Argumentos }
-    'pnpm'         { Invoke-Node pnpm @Argumentos }
+    'pnpm'         { Invoke-Node npx -y pnpm@10 @Argumentos }
     'shell'        { Invoke-App sh }
     default {
         @'

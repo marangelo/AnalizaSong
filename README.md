@@ -27,17 +27,17 @@ Luego abre **http://localhost:84**.
 
 La primera vez tarda unos minutos, porque descarga las imágenes, instala
 `vendor/` y `node_modules/`, crea el `.env`, genera `APP_KEY` y corre las
-migraciones (todo lo hace el script `docker/app/preparar.sh`). Si abres la
+migraciones (todo lo hace el script `docker/preparar.sh`). Si abres la
 página antes de que Vite termine de arrancar, se verá sin estilos; recarga.
 
-| Acción                                | Comando                                          |
-| ------------------------------------- | ------------------------------------------------ |
-| Detener                               | `docker compose stop`                            |
-| Ver la salida de Vite (`npm run dev`) | `docker compose logs -f node_songs`              |
-| Pruebas de PHP (PHPUnit)              | `docker compose exec web_songs php artisan test` |
-| Pruebas del analizador (Vitest)       | `docker compose exec node_songs pnpm run test`   |
-| Build de producción                   | `docker compose exec node_songs pnpm run build`  |
-| Artisan / Composer                    | `docker compose exec web_songs php artisan …`    |
+| Acción                                | Comando                                             |
+| ------------------------------------- | --------------------------------------------------- |
+| Detener                               | `docker compose stop`                               |
+| Ver la salida de Vite (`npm run dev`) | `docker compose logs -f node_songs`                 |
+| Pruebas de PHP (PHPUnit)              | `docker compose exec web_songs php artisan test`    |
+| Pruebas del analizador (Vitest)       | `docker compose exec node_songs npx pnpm run test`  |
+| Build de producción                   | `docker compose exec node_songs npx pnpm run build` |
+| Artisan / Composer                    | `docker compose exec web_songs php artisan …`       |
 
 > **Atajos opcionales en Windows:** `songs.ps1` envuelve esos comandos
 > (`./songs.ps1 iniciar` levanta todo y abre el navegador, `./songs.ps1 pruebas`
@@ -45,10 +45,12 @@ página antes de que Vite termine de arrancar, se verá sin estilos; recarga.
 
 ### Servicios
 
-| Servicio     | Imagen                                   | Para qué                                                              |
-| ------------ | ---------------------------------------- | --------------------------------------------------------------------- |
-| `web_songs`  | `kooldev/php:8.4-nginx` + Node 24 y pnpm | Laravel con nginx en el puerto 84                                     |
-| `node_songs` | la misma imagen                          | Servidor de Vite (5173). Lleva PHP porque Wayfinder ejecuta `artisan` |
+| Servicio     | Imagen                  | Para qué                                                                                     |
+| ------------ | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `web_songs`  | `kooldev/php:8.4-nginx` | Laravel con nginx en el puerto 84                                                            |
+| `node_songs` | `kooldev/php:8.4-node`  | Servidor de Vite (5173). Lleva PHP porque Wayfinder ejecuta `artisan`; pnpm se usa con `npx` |
+
+Son imágenes publicadas por kool: no hay Dockerfile ni nada que construir.
 
 `vendor/` y `node_modules/` viven en **volúmenes de Docker**, no en la carpeta
 del proyecto: leerlos a través del montaje de Windows hacía que cada petición
@@ -137,7 +139,7 @@ esperada de **~60–75 % en pop/rock**. Úsalo como guía, no como partitura.
 ## Estructura
 
 ```
-docker/app/                 Imagen PHP 8.4 + Node y script de arranque
+docker/                     Script de arranque y ajuste de php-fpm
 resources/js/lib/acordes/   Analizador (TypeScript puro) y sus pruebas
 resources/js/hooks/         useAnalizadorAcordes, useReproductor
 resources/js/components/analizador/   Componentes de la página

@@ -1,12 +1,6 @@
-# Volúmenes de los dos servicios:
-#   ./                  -> tu código (lo editas en Windows)
-#   vendor_songs        -> vendor/ (composer)    } dentro de Docker: leerlos desde
-#   node_modules_songs  -> node_modules/ (pnpm)  } E:\ tardaba ~19 s por petición
 services:
-  # PHP 8.4 + nginx: sirve Laravel en http://localhost:84
   web_songs:
-    build: ./docker/app
-    image: detector-acordes/app:dev
+    image: kooldev/php:8.4-nginx
     container_name: cn_songs_app
     restart: unless-stopped
     working_dir: /app/Songs
@@ -15,6 +9,7 @@ services:
       - "vendor_songs:/app/Songs/vendor"
       - "node_modules_songs:/app/Songs/node_modules"
       - "./default.tmpl:/kool/default.tmpl"
+      - "./docker/php-fpm-sin-log.conf:/usr/local/etc/php-fpm.d/zz-sin-log.conf"
     ports:
       - "84:80"
     environment:
@@ -29,25 +24,18 @@ services:
       - NGINX_FASTCGI_BUFFER_SIZE=16k
       - PHP_UPLOAD_MAX_FILESIZE=50M
       - PHP_POST_MAX_SIZE=50M
-      # Vistas compiladas dentro del contenedor: en el montaje de Windows
-      # PHP (usuario kool) no puede hacer touch() y Blade falla con error 500
       - VIEW_COMPILED_PATH=/tmp/vistas-compiladas
-      # Antes de arrancar: .env, composer install, APP_KEY y migraciones
-      - ENTRYPOINT=/app/Songs/docker/app/preparar.sh
+      - ENTRYPOINT=/app/Songs/docker/preparar.sh
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/up"]
-      # Cada 5 s mientras arranca; después basta cada 30 s
       start_interval: 5s
       interval: 30s
       timeout: 5s
       retries: 5
-      # La primera vez composer install puede tardar varios minutos
       start_period: 10m
 
-  # Servidor de desarrollo de Vite (misma imagen: Wayfinder necesita PHP)
   node_songs:
-    build: ./docker/app
-    image: detector-acordes/app:dev
+    image: kooldev/php:8.4-node
     container_name: cn_songs_node
     restart: unless-stopped
     working_dir: /app/Songs
@@ -58,20 +46,15 @@ services:
     ports:
       - "5173:5173"
     environment:
-      # El montaje desde Windows no propaga eventos de archivos: Vite usa sondeo
       - CHOKIDAR_USEPOLLING=true
       - VITE_USAR_SONDEO=true
-      # Caché de pnpm dentro del volumen de node_modules (no en la carpeta del proyecto)
       - npm_config_store_dir=/app/Songs/node_modules/.pnpm-store
-    # Sin TTY en el contenedor: no pedir confirmación para regenerar node_modules
-    command: sh -c "pnpm install --frozen-lockfile=false --config.confirm-modules-purge=false && pnpm run dev --host 0.0.0.0"
+      - npm_config_cache=/app/Songs/node_modules/.npm-cache
+    command: sh -c "npx -y pnpm@10 install --frozen-lockfile=false --config.confirm-modules-purge=false && npx -y pnpm@10 run dev --host 0.0.0.0"
     depends_on:
-      # Wayfinder ejecuta artisan: necesita vendor/ instalado
       web_songs:
         condition: service_healthy
 
-# Sin servidor de base de datos: el analizador corre en el navegador y no
-# guarda nada. El login usa SQLite (database/database.sqlite).
 volumes:
   vendor_songs:
   node_modules_songs:
