@@ -6,6 +6,7 @@ import {
 import { calcularCromagrama } from './cromagrama';
 import { generarPlantillas, TIPOS_FASE_1 } from './plantillas';
 import { reducirTasa } from './remuestreo';
+import { analizarRitmo } from './ritmo';
 import { eliminarSegmentosCortos, unirSegmentos } from './segmentos';
 import { filtroMediana, viterbi } from './suavizado';
 import type { AlProgreso, OpcionesAnalisis, ResultadoAnalisis } from './tipos';
@@ -26,7 +27,9 @@ export const OPCIONES_POR_DEFECTO: OpcionesAnalisis = {
 };
 
 /** Fracción del progreso que ocupa el cálculo del cromagrama. */
-const PESO_CROMAGRAMA = 0.85;
+const PESO_CROMAGRAMA = 0.75;
+/** Fracción del progreso que ocupa la detección de pulsos (va al final). */
+const PESO_RITMO = 0.15;
 
 /**
  * Analiza una señal mono y devuelve los segmentos de acordes.
@@ -62,7 +65,7 @@ export function analizarMuestras(
     // 3-4. Plantillas y similitud coseno
     const plantillas = generarPlantillas(opciones.tiposAcorde);
     const similitudes = calcularSimilitudes(cromagrama, plantillas);
-    reportar(0.9);
+    reportar(0.78);
 
     // 5. Suavizado
     let etiquetas: Int32Array;
@@ -80,7 +83,7 @@ export function analizarMuestras(
             opciones.umbralSimilitud,
         ).etiquetas;
     }
-    reportar(0.95);
+    reportar(0.82);
 
     // La confianza siempre es la similitud original de la plantilla elegida
     const confianzas = new Float32Array(etiquetas.length);
@@ -96,7 +99,18 @@ export function analizarMuestras(
         }),
         opciones.duracionMinima,
     );
+    reportar(0.85);
+
+    // 7. Tempo y pulsos (los cambios de acorde ayudan a ubicar el compás)
+    const ritmo = analizarRitmo(
+        reducida.muestras,
+        reducida.tasaMuestreo,
+        segmentos,
+        (f) => reportar(0.85 + f * PESO_RITMO),
+    );
+    // El último pulso no puede pasar de la duración real
+    ritmo.pulsos = ritmo.pulsos.filter((t) => t < duracion);
     reportar(1);
 
-    return { segmentos, duracion, opciones };
+    return { segmentos, ritmo, duracion, opciones };
 }

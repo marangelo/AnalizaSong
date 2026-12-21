@@ -19,6 +19,13 @@ export {
     TIPOS_ACORDE,
     TIPOS_FASE_1,
 } from './plantillas';
+export {
+    acordesPorPulso,
+    analizarRitmo,
+    calcularEnvolventeAtaques,
+    estimarPeriodo,
+    seguirPulsos,
+} from './ritmo';
 export { eliminarSegmentosCortos, unirSegmentos } from './segmentos';
 export { filtroMediana, viterbi } from './suavizado';
 export { transponerAcorde, transponerSegmentos } from './transponer';

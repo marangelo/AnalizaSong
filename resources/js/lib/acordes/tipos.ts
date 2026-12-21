@@ -88,8 +88,23 @@ export interface OpcionesAnalisis {
     duracionMinima: number;
 }
 
+/** Tempo y pulsos de la canción (para la cuadrícula de compases). */
+export interface Ritmo {
+    /** Tempo en pulsos por minuto. */
+    bpm: number;
+    /** Tiempo de cada pulso en segundos; cubren la canción de 0 a la duración. */
+    pulsos: number[];
+    /** Pulsos por compás (4/4). */
+    pulsosPorCompas: number;
+    /** Índice (0 a pulsosPorCompas − 1) del primer pulso que abre un compás. */
+    primerTiempoFuerte: number;
+    /** false si no se encontró ritmo y los pulsos son una cuadrícula fija. */
+    detectado: boolean;
+}
+
 export interface ResultadoAnalisis {
     segmentos: Segmento[];
+    ritmo: Ritmo;
     duracion: number;
     opciones: OpcionesAnalisis;
 }
