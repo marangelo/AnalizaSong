@@ -5,9 +5,14 @@ de audio. **Todo el análisis ocurre en el navegador** con procesamiento de
 señales (DSP): no se usa IA, ni servicios en la nube, ni modelos locales, y el
 audio nunca se sube al servidor.
 
-Subes un MP3, WAV u OGG y la app muestra, mientras suena la canción, el acorde
-actual, el siguiente y una línea de tiempo de colores. Puedes saltar a cualquier
-acorde y transponer la canción en semitonos.
+Subes un MP3, WAV u OGG y la app lo muestra como un editor musical:
+
+- **Reproductor** con barra de progreso y herramientas de **volumen**, **tempo**
+  (50–150 % sin cambiar el tono), **capo** y **transponer**.
+- **Fila de pulsos** que avanza con la canción: una celda por pulso, una línea
+  gruesa en cada compás y el acorde escrito cuando cambia.
+- Tres vistas: **diagramas de guitarra** de los acordes de la canción,
+  **cuadrícula de compases** y **lista**. Tocar cualquiera salta a ese punto.
 
 ## Requisitos
 
@@ -106,9 +111,17 @@ en la fase 2).
 8. **Web Worker** (`analizador.worker.ts`, `cliente.ts`): los pasos 2 a 7
    corren fuera del hilo principal y reportan el progreso, así la interfaz no se
    congela. Una canción de 3 minutos tarda unos 7 s en analizarse.
+9. **Tempo y pulsos** (`ritmo.ts`): la envolvente de ataques es el flujo
+   espectral (cuánto sube el espectro logarítmico entre ventanas de 1024
+   muestras, salto de 256). El tempo sale de su autocorrelación, con
+   preferencia por ~120 BPM; los pulsos, de una programación dinámica (Ellis, 2007) que busca ataques fuertes separados por ese periodo. El primer tiempo
+   del compás (4/4) se ubica donde más cambian los acordes. Si no hay ritmo
+   claro se usa una cuadrícula fija de 120 BPM.
 
 La transposición (`transponer.ts`) usa Tonal.js y respeta la preferencia por
-sostenidos o bemoles.
+sostenidos o bemoles. Los diagramas (`guitarra.ts`) tienen formas abiertas y
+con cejilla para los 24 acordes; con capo en el traste _n_ se muestra la forma
+que suena igual _n_ semitonos más abajo (capo 2 + forma de G = A).
 
 ### Límites (léelos antes de confiar en el resultado)
 
@@ -125,14 +138,19 @@ esperada de **~60–75 % en pop/rock**. Úsalo como guía, no como partitura.
   puede confundir acordes vecinos.
 - **Cambios muy rápidos** (menos de ~0,3 s) se suavizan y pueden perderse.
 - **Sin tonalidad**: no se estima la tonalidad de la canción (fase 2).
+- **Compás de 4/4 siempre**: los valses (3/4) y compases irregulares se
+  dibujan en grupos de 4. En canciones sin percusión o con tempo libre los
+  pulsos pueden no coincidir con la música.
 
 ## Pruebas
 
-- **Vitest** (54 pruebas): acordes sintéticos generados con senoidales (C =
+- **Vitest** (95 pruebas): acordes sintéticos generados con senoidales (C =
   C4+E4+G4, Am = A3+C4+E4, G, Em, F, D, F#m, A#), inversiones, ruido de fondo,
   silencio, 44,1/48 kHz, la progresión C–Am–F–G con los tres métodos de
   suavizado, mediana y Viterbi con secuencias ruidosas, el protocolo del worker,
-  la transposición y las utilidades de la interfaz.
+  la transposición, tempo y pulsos con pistas de golpes a 90/100/120/140 BPM,
+  las 24 posiciones de guitarra (cuerda por cuerda) y las utilidades de la
+  interfaz.
 - **PHPUnit** (42 pruebas): las del starter kit (autenticación, ajustes) más la
   página principal.
 
